@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { fetchWithAuth, fetchWithAuthUpload } from '@/lib/api'
+import { uploadFile } from '@/lib/upload'
 import { CourseLanding } from '@/components/course-landing'
 import { defaultLandingContent, mergeLandingContent } from '@/components/course-landing/content'
 import type { L, LandingContent } from '@/components/course-landing/content'
@@ -43,6 +44,7 @@ type FieldDef =
   | { kind: 'L'; label: string; path: Path; long?: boolean }
   | { kind: 'photo'; label: string; path: Path; hint?: string }
   | { kind: 'string'; label: string; path: Path; placeholder?: string }
+  | { kind: 'video'; label: string; path: Path; hint?: string }
   | { kind: 'number'; label: string; path: Path; min?: number; max?: number }
   | { kind: 'divider'; label: string }
 
@@ -70,7 +72,8 @@ function buildSections(): SectionDef[] {
       id: 'video', emoji: '🎬', title: 'Видео',
       fields: [
         L_('Заголовок секции', ['video', 'heading']),
-        { kind: 'string', label: 'Ссылка на видео (YouTube / Vimeo / mp4)', path: ['video', 'url'], placeholder: 'Пусто — возьмётся Hero-видео курса' },
+        { kind: 'video', label: 'Видео', path: ['video', 'url'], hint: 'Загрузи файл с компьютера (MP4, WebM или MOV, до 100 МБ) или вставь ссылку YouTube / Vimeo. Пусто — возьмётся Hero-видео курса.' },
+        P_('Обложка видео', ['video', 'poster'], 'Картинка, которая видна до нажатия «play». Пусто — у YouTube подставится его превью, у загруженного файла — первый кадр. Для Vimeo обложку нужно загрузить.'),
       ],
     },
     {
@@ -211,6 +214,8 @@ export default function CourseLandingEditorPage() {
   const [showPreview, setShowPreview] = useState(false)
   const [previewRu, setPreviewRu] = useState(true)
   const [uploadingPaths, setUploadingPaths] = useState<Set<string>>(new Set())
+  // Прогресс загрузки видеофайла, 0–100; null — загрузка не идёт
+  const [videoProgress, setVideoProgress] = useState<number | null>(null)
   // Отображаемое значение «сколько модулей», пока поле в фокусе (иначе пустой ввод скачет к 5)
   const [maxModulesText, setMaxModulesText] = useState<string | null>(null)
   // Счётчик правок: сохранение сбрасывает dirty, только если за время запроса ничего не менялось
@@ -326,6 +331,36 @@ export default function CourseLandingEditorPage() {
         toast.error(ru ? 'Ошибка загрузки' : 'Upload failed')
       } finally {
         setUploadingPaths(prev => { const next = new Set(prev); next.delete(key); return next })
+      }
+    }
+    input.click()
+  }
+
+  // Видео идёт напрямую в хранилище по подписанной ссылке: через /api/upload
+  // файл больше 4.5 МБ не проходит (лимит тела запроса у Vercel)
+  const uploadVideoFile = (path: Path) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'video/mp4,video/webm,video/quicktime'
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0]
+      if (!file) return
+      setVideoProgress(0)
+      try {
+        const url = await uploadFile(file, `courses/${courseId}/landing`, setVideoProgress)
+        setField(path, url)
+        toast.success(ru ? 'Видео загружено — не забудь сохранить' : 'Video uploaded — remember to save')
+      } catch (err: any) {
+        const msg = String(err?.message || '')
+        toast.error(
+          /too large|413/i.test(msg)
+            ? (ru ? 'Файл слишком большой (лимит 100 МБ). Сожми видео или загрузи его на YouTube и вставь ссылку.' : 'The file is too large (100 MB limit). Compress it, or upload to YouTube and paste the link.')
+            : /unsupported/i.test(msg)
+              ? (ru ? 'Формат не поддерживается — нужен MP4, WebM или MOV.' : 'Unsupported format — use MP4, WebM or MOV.')
+              : (ru ? `Не удалось загрузить видео: ${msg}` : `Video upload failed: ${msg}`)
+        )
+      } finally {
+        setVideoProgress(null)
       }
     }
     input.click()
@@ -529,6 +564,43 @@ export default function CourseLandingEditorPage() {
                       <div key={f.path.join('.')}>
                         <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">{f.label}</label>
                         <Input value={value || ''} onChange={e => setField(f.path, e.target.value)} placeholder={f.placeholder} className="text-sm h-9" />
+                      </div>
+                    )
+                  }
+                  if (f.kind === 'video') {
+                    const value = getAt(draft, f.path) as string | undefined
+                    const busy = videoProgress !== null
+                    return (
+                      <div key={f.path.join('.')}>
+                        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">{f.label}</label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input
+                            value={value || ''}
+                            onChange={e => setField(f.path, e.target.value)}
+                            placeholder={ru ? 'Ссылка YouTube / Vimeo — или загрузи файл' : 'YouTube / Vimeo link — or upload a file'}
+                            disabled={busy}
+                            className="text-sm h-9 flex-1 min-w-[220px]"
+                          />
+                          <Button variant="outline" size="sm" onClick={() => uploadVideoFile(f.path)} disabled={busy} className="h-9">
+                            {busy ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Upload className="w-4 h-4 mr-1.5" />}
+                            {busy ? `${videoProgress}%` : (ru ? 'Загрузить с компьютера' : 'Upload from computer')}
+                          </Button>
+                          {value && !busy && (
+                            <button
+                              onClick={() => setField(f.path, '')}
+                              className="p-2 text-zinc-400 hover:text-red-500"
+                              title={ru ? 'Убрать видео' : 'Remove video'}
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                        {busy && (
+                          <div className="mt-2 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                            <div className="h-full bg-teal-500 transition-[width] duration-200" style={{ width: `${videoProgress}%` }} />
+                          </div>
+                        )}
+                        {f.hint && <p className="text-[11px] text-zinc-400 mt-1.5">{f.hint}</p>}
                       </div>
                     )
                   }

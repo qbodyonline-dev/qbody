@@ -47,7 +47,13 @@ export interface LandingContent {
     /** Client's photo will replace the decorative circles later */
     bgImage?: string
   }
-  video: { heading: L; url?: string }
+  video: {
+    heading: L
+    /** YouTube / Vimeo link or an uploaded file; empty falls back to the course's hero video */
+    url?: string
+    /** Cover shown before play; empty falls back to the YouTube thumbnail or the file's first frame */
+    poster?: string
+  }
   forWho: { heading: L; cards: LandingForWhoCard[] }
   cases: { heading: L; items: LandingCase[] }
   results: { heading: L; cells: LandingResultCell[] }

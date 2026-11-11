@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Menu, X } from 'lucide-react'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
-import { getVideoEmbed } from '@/lib/video-embed'
+import { getVideoEmbed, getYouTubeId } from '@/lib/video-embed'
 import { defaultLandingContent, mergeLandingContent } from './content'
 import type { L, LandingContent } from './content'
 
@@ -299,18 +299,23 @@ export function CourseLanding({ course, landingData, ru, onBuy, buying, authBusy
       <section id="landing-video" className="scroll-mt-[88px]" style={{ background: PAPER }}>
         <div className="max-w-[1370px] mx-auto px-5 py-[clamp(56px,7vw,120px)]">
           <Heading>{T(c.video.heading)}</Heading>
-          <div className="relative mt-[clamp(28px,4vw,64px)] h-[clamp(240px,32vw,515px)]">
-            <div className="absolute inset-y-0 left-0 w-[44%] rounded-[28px]" style={{ background: MINT }} />
-            <div className="absolute inset-y-0 right-0 w-full md:w-[61%] rounded-[28px] overflow-hidden" style={{ background: '#0B0D0F' }}>
+          <div className="relative mt-[clamp(28px,4vw,64px)]">
+            {/* Мятная подложка выглядывает слева только на desktop: на мобильном видео во всю ширину */}
+            <div className="absolute inset-y-0 left-0 w-[34%] rounded-[28px]" style={{ background: MINT }} />
+            {/* 16:9 — ровно под формат ролика, без чёрных полос внутри плеера */}
+            <div className="relative ml-auto w-full md:w-[78%] aspect-video rounded-[28px] overflow-hidden" style={{ background: '#0B0D0F' }}>
               {videoUrl && videoOpen ? (
-                getVideoEmbed(videoUrl)
+                getVideoEmbed(videoUrl, 'absolute inset-0 w-full h-full', { autoplay: true })
               ) : (
                 <button
                   onClick={() => videoUrl && setVideoOpen(true)}
-                  className="w-full h-full flex items-center justify-center group"
+                  className="absolute inset-0 w-full h-full flex items-center justify-center group"
                   aria-label={ru ? 'Смотреть видео' : 'Play video'}
                 >
-                  <span className="w-[104px] h-[104px] rounded-full bg-white flex items-center justify-center text-[34px] text-[#0B0D0E] pl-1.5 transition-transform group-hover:scale-105">
+                  <VideoCover key={videoUrl} poster={c.video.poster} url={videoUrl} />
+                  {/* лёгкое затемнение, чтобы белая кнопка читалась на любой обложке */}
+                  <span className="absolute inset-0 bg-black/15 transition-colors group-hover:bg-black/25" />
+                  <span className="relative w-[56px] h-[56px] md:w-[104px] md:h-[104px] rounded-full bg-white shadow-xl flex items-center justify-center text-[20px] md:text-[34px] text-[#0B0D0E] pl-1 md:pl-1.5 transition-transform group-hover:scale-105">
                     ▶
                   </span>
                 </button>
@@ -702,6 +707,35 @@ export function CourseLanding({ course, landingData, ru, onBuy, buying, authBusy
       </footer>
     </div>
   )
+}
+
+/* ─── Video cover ─── */
+/* До клика в панели видна обложка, а не чёрный фон. Приоритет: загруженная
+   обложка → превью YouTube → первый кадр видеофайла. У Vimeo превью без их
+   API не достать, поэтому для него обложку нужно загрузить в редакторе. */
+function VideoCover({ poster, url }: { poster?: string; url: string }) {
+  const [ytFallback, setYtFallback] = useState(false)
+  const cls = 'absolute inset-0 w-full h-full object-cover'
+  if (poster) return <img src={poster} alt="" className={cls} />
+  if (typeof url !== 'string' || !url) return null
+
+  const ytId = getYouTubeId(url)
+  if (ytId) {
+    return (
+      <img
+        src={`https://i.ytimg.com/vi/${ytId}/${ytFallback ? 'hqdefault' : 'maxresdefault'}.jpg`}
+        alt=""
+        className={cls}
+        // maxresdefault есть не у каждого ролика: вместо него YouTube отдаёт заглушку 120×90
+        onLoad={e => { if (!ytFallback && e.currentTarget.naturalWidth <= 120) setYtFallback(true) }}
+        onError={() => { if (!ytFallback) setYtFallback(true) }}
+      />
+    )
+  }
+  if (url.includes('vimeo.com')) return null
+
+  // Видеофайл: #t=0.1 заставляет браузер отрисовать первый кадр, не начиная проигрывание
+  return <video src={`${url}#t=0.1`} preload="metadata" muted playsInline className={`${cls} pointer-events-none`} />
 }
 
 /* ─── Result bento photo card ─── */

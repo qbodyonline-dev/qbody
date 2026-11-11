@@ -17,6 +17,8 @@ const VIDEO_MAX = 100 * 1024 * 1024  // 100 MB
 export async function uploadFile(
   file: File,
   folder: string,
+  /** Called with 0–100 while the file is being sent; switches the upload to XHR. */
+  onProgress?: (percent: number) => void,
 ): Promise<string> {
   const isImage = IMAGE_TYPES.includes(file.type)
   const isVideo = VIDEO_TYPES.includes(file.type)
@@ -50,6 +52,25 @@ export async function uploadFile(
   const { signedUrl, token, path, bucket, publicUrl } = await res.json()
 
   // Step 2: Upload file directly to Supabase Storage (bypasses Vercel)
+  if (onProgress) {
+    // fetch() не сообщает прогресс отправки тела — для этого нужен XHR
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', signedUrl)
+      xhr.setRequestHeader('Content-Type', file.type)
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve()
+        else reject(new Error(`Upload failed: ${xhr.status} ${xhr.responseText || ''}`))
+      }
+      xhr.onerror = () => reject(new Error('Upload failed: network error'))
+      xhr.send(file)
+    })
+    return publicUrl
+  }
+
   const uploadRes = await fetch(signedUrl, {
     method: 'PUT',
     headers: {
