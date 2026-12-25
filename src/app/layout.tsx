@@ -27,6 +27,20 @@ export const viewport: Viewport = {
   ],
 }
 
+/**
+ * Verification codes get pasted into the settings in every imaginable form: the
+ * bare code, «google-site-verification=CODE» or the whole <meta … content="CODE" />
+ * tag. Only the bare code may go into the content attribute, or the check fails.
+ */
+function verificationCode(raw: string | undefined): string {
+  let v = (raw || '').trim()
+  if (!v) return ''
+  const fromTag = /content\s*=\s*["']([^"']+)["']/i.exec(v)
+  if (fromTag) v = fromTag[1].trim()
+  v = v.replace(/^(google-site-verification|yandex-verification)\s*[=:]\s*/i, '')
+  return v.replace(/[^A-Za-z0-9_-]/g, '')
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const { general, branding, seo } = await getSiteSettings()
 
@@ -68,11 +82,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
   // Verification — only attach keys that admin actually filled in
   const verification: NonNullable<Metadata['verification']> = {}
-  if (seo.googleVerification && seo.googleVerification.trim()) {
-    verification.google = seo.googleVerification.trim()
-  }
-  if (seo.yandexVerification && seo.yandexVerification.trim()) {
-    verification.yandex = seo.yandexVerification.trim()
+  const googleCode = verificationCode(seo.googleVerification)
+  if (googleCode) verification.google = googleCode
+  const yandexCode = verificationCode(seo.yandexVerification)
+  if (yandexCode) verification.yandex = yandexCode
+  // Trustpilot domain ownership check: they look for this tag in <head> of the home page.
+  // Can be removed once the domain shows as verified in Trustpilot Business.
+  verification.other = {
+    'trustpilot-one-time-domain-verification-id': 'f7593826-418a-460b-bc84-fb806eca6492',
   }
 
   return {
@@ -128,7 +145,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ru: `${siteUrl}?lang=ru`,
       },
     },
-    ...(Object.keys(verification).length > 0 ? { verification } : {}),
+    verification,
     category: 'fitness',
     other: {
       'msapplication-TileColor': branding.primaryColor || '#14b8a6',

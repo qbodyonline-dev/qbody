@@ -281,7 +281,7 @@ export interface SliderData {
 }
 
 /* ═══════════ HERO TEMPLATE DATA ═══════════ */
-export type HeroTemplateVariant = 'centered' | 'split' | 'videobg' | 'fullimage' | 'minimal'
+export type HeroTemplateVariant = 'centered' | 'split' | 'banner' | 'videobg' | 'fullimage' | 'minimal'
 
 export interface HeroTemplateButton {
   text: string
@@ -314,6 +314,8 @@ export interface HeroTemplateData {
   sideImageMaxHeight?: string
   sideImageBorderRadius?: string
   sideImageObjectFit?: 'cover' | 'contain' | 'fill' | 'none'
+  // 'banner' template: which part of the photo stays in view when it is cropped
+  bannerFocus?: 'top' | 'center' | 'bottom'
   // Photo above the badge text (logo etc.)
   badgeImage?: string
   badgeImageMaxWidth?: string

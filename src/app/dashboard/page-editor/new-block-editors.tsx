@@ -481,6 +481,7 @@ function SlideEditor({ slide, index, variant, isExpanded, onToggle, onChange, on
 const HERO_VARIANTS: { value: HeroTemplateVariant; label: string; labelRu: string; icon: string }[] = [
   { value: 'centered', label: 'Centered Text', labelRu: 'По центру', icon: '🎯' },
   { value: 'split', label: 'Split (Text + Image)', labelRu: 'Две колонки', icon: '📐' },
+  { value: 'banner', label: 'Banner (wide photo)', labelRu: 'Баннер с фото', icon: '🌄' },
   { value: 'videobg', label: 'Video Background', labelRu: 'Видео-фон', icon: '🎬' },
   { value: 'fullimage', label: 'Full Image BG', labelRu: 'Фото-фон', icon: '🖼️' },
   { value: 'minimal', label: 'Minimal Left', labelRu: 'Минимал слева', icon: '✨' },
@@ -509,6 +510,8 @@ export function HeroTemplateEditor({ data, onChange, lang }: HeroTemplateEditorP
   const pickVariant = (value: HeroTemplateData['variant']) => {
     if (value === 'videobg') upd({ variant: value, bgType: 'video' })
     else if (value === 'fullimage') upd({ variant: value, bgType: 'image' })
+    // The banner draws its photo as a separate layer over a colour / gradient base.
+    else if (value === 'banner' && (data.bgType === 'image' || data.bgType === 'video')) upd({ variant: value, bgType: 'color' })
     else upd({ variant: value })
   }
 
@@ -522,7 +525,7 @@ export function HeroTemplateEditor({ data, onChange, lang }: HeroTemplateEditorP
         {/* Variant */}
         <div className="space-y-2">
           <label className="text-xs text-zinc-500">{ru ? 'Шаблон' : 'Template'}</label>
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             {HERO_VARIANTS.map(v => (
               <button key={v.value} onClick={() => pickVariant(v.value)}
                 className={`p-2 rounded-xl border text-center transition-all ${data.variant === v.value ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/20' : 'border-zinc-200 dark:border-zinc-700'}`}>
@@ -630,6 +633,38 @@ export function HeroTemplateEditor({ data, onChange, lang }: HeroTemplateEditorP
                   <option value="fill">Fill</option>
                   <option value="none">None</option>
                 </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Banner photo (for banner variant) */}
+        {data.variant === 'banner' && (
+          <div className="p-3 bg-zinc-50 dark:bg-zinc-800 rounded-lg space-y-2">
+            <ImageField value={data.sideImage} onChange={url => upd({ sideImage: url })} folder="hero" label={ru ? 'Фото баннера' : 'Banner photo'} lang={lang} />
+            <p className="text-[11px] leading-snug text-zinc-500">
+              {ru
+                ? 'На компьютере и планшете фото стоит справа за текстом, на телефоне — широкой полосой над текстом. Лучше всего смотрится горизонтальное фото (16:9, от 1600 px по ширине), где человек находится в правой половине кадра. Вертикальное тоже подойдёт — оно обрежется по высоте.'
+                : 'On desktop and tablet the photo sits on the right behind the text, on phones it becomes a wide strip above the text. A landscape photo (16:9, 1600 px wide or more) with the subject in the right half works best. A portrait photo works too — it is cropped by height.'}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs text-zinc-500 block mb-1">{ru ? 'Что оставить в кадре' : 'Keep in frame'}</label>
+                <div className="flex gap-1 bg-zinc-100 dark:bg-zinc-700 rounded-lg p-0.5">
+                  {(['top', 'center', 'bottom'] as const).map(f => (
+                    <button key={f} onClick={() => upd({ bannerFocus: f })}
+                      className={`flex-1 text-xs py-1 rounded-md ${(data.bannerFocus || 'top') === f ? 'bg-white dark:bg-zinc-600 shadow' : ''}`}>
+                      {f === 'top' ? (ru ? 'Верх' : 'Top') : f === 'center' ? (ru ? 'Центр' : 'Center') : (ru ? 'Низ' : 'Bottom')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-zinc-500 block mb-1">{ru ? 'Затемнение под текстом' : 'Darkening under text'}</label>
+                <div className="flex gap-2 items-center h-7">
+                  <input type="color" value={data.overlayColor || '#000000'} onChange={e => upd({ overlayColor: e.target.value })} className="w-6 h-6 rounded cursor-pointer" />
+                  <input type="range" min="0" max="1" step="0.05" value={data.overlayOpacity ?? 0.5} onChange={e => upd({ overlayOpacity: parseFloat(e.target.value) })} className="flex-1 h-1" />
+                </div>
               </div>
             </div>
           </div>

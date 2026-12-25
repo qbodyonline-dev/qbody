@@ -26,6 +26,15 @@ function animKeyframes(): string {
 
 function uid(): string { return 'nb' + Math.random().toString(36).slice(2, 8) }
 
+/** '#0b0d0e' / '#abc' → '11,13,14' for rgba(); anything else falls back to black. */
+function hexToRgb(hex: string | undefined, fallback = '0,0,0'): string {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((hex || '').trim())
+  if (!m) return fallback
+  const h = m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1]
+  const n = parseInt(h, 16)
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`
+}
+
 /* ═══════════ HTML BLOCK RENDERER ═══════════ */
 export function renderHtmlBlockHTML(data: HtmlBlockData, lang: 'en' | 'ru'): string {
   const id = uid()
@@ -292,10 +301,14 @@ export function renderHeroTemplateHTML(data: HeroTemplateData, lang: 'en' | 'ru'
     if (!t) return fallback
     return /^\d+$/.test(t) ? `${t}px` : t
   }
-  // Every variant except split/minimal centers its text — the logo follows it.
-  const badgeCentered = v !== 'split' && v !== 'minimal'
+  // Every variant except split/banner/minimal centers its text — the logo follows it.
+  const badgeCentered = v !== 'split' && v !== 'banner' && v !== 'minimal'
+  // The logo may never be wider than its column: a fixed «520px» used to push
+  // the whole text block past the screen edge on phones and narrow tablets.
+  const badgeMaxW = cssLen(data.badgeImageMaxWidth, '120px')
+  const badgeMaxWSafe = /^[\d.]+(px|%|vw|vh|rem|em)$/.test(badgeMaxW) ? `min(${badgeMaxW},100%)` : badgeMaxW
   const badgeImageHtml = data.badgeImage
-    ? `<div style="margin-bottom:16px;${badgeCentered ? 'display:flex;justify-content:center;' : ''}"><img src="${data.badgeImage}" alt="" loading="eager" style="max-width:${cssLen(data.badgeImageMaxWidth, '120px')};max-height:${cssLen(data.badgeImageMaxHeight, '120px')};border-radius:${cssLen(data.badgeImageBorderRadius, '0')};object-fit:${data.badgeImageObjectFit || 'contain'};display:block;" /></div>`
+    ? `<div style="margin-bottom:16px;${badgeCentered ? 'display:flex;justify-content:center;' : ''}"><img src="${data.badgeImage}" alt="" loading="eager" style="max-width:${badgeMaxWSafe};max-height:${cssLen(data.badgeImageMaxHeight, '120px')};height:auto;border-radius:${cssLen(data.badgeImageBorderRadius, '0')};object-fit:${data.badgeImageObjectFit || 'contain'};display:block;" /></div>`
     : ''
 
   // Background. The 'videobg' / 'fullimage' templates promise a video / photo
@@ -358,6 +371,54 @@ export function renderHeroTemplateHTML(data: HeroTemplateData, lang: 'en' | 'ru'
       <div class="${id}-txt">${textBlock}</div>
       ${imgSide}
     </div>
+  </div>
+</div>`
+  }
+
+  // ── Banner: wide photo behind the text, the same idea as the course landing hero ──
+  // Desktop / tablet: text on the left, the photo fills the right side at full
+  // height and dissolves into the background. Phone: the photo becomes a wide
+  // strip above the text. Works with landscape and portrait photos alike
+  // (object-fit:cover + a focus point), so nothing can «fall apart».
+  if (v === 'banner') {
+    const photo = data.sideImage || data.bgImage
+    const focusY = data.bannerFocus === 'center' ? '50%' : data.bannerFocus === 'bottom' ? '88%' : '12%'
+    // The photo is its own layer here, so the base is always a colour / gradient.
+    const baseBg = data.bgType === 'gradient'
+      ? `background:${data.bgGradient || 'linear-gradient(135deg,#0f766e,#18181b)'};`
+      : `background:${data.bgColor || '#09090b'};`
+    const rgb = hexToRgb(data.overlayColor)
+    const strength = typeof data.overlayOpacity === 'number' && isFinite(data.overlayOpacity)
+      ? Math.min(1, Math.max(0, data.overlayOpacity)) : 0.5
+    const ov = (k: number) => `rgba(${rgb},${Math.min(1, strength * k).toFixed(2)})`
+    const bannerMinH = data.minHeight || 'clamp(460px,42vw,640px)'
+
+    const photoHtml = photo
+      ? `<img class="${id}-ph" src="${photo}" alt="" loading="eager" fetchpriority="high" decoding="async">`
+      : ''
+    const photoCss = photo ? `
+.${id}-ph{position:absolute;top:0;right:0;z-index:0;height:100%;width:auto;min-width:58%;max-width:100%;object-fit:cover;object-position:center ${focusY};-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 22%);mask-image:linear-gradient(90deg,transparent 0%,#000 22%);}
+.${id}-ov{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,${ov(1.7)} 0%,${ov(1.2)} 45%,${ov(0.25)} 100%);}
+.${id}-txt{max-width:min(600px,54%);}
+@media(max-width:767px){
+.${id}{--ph:clamp(240px,74vw,420px);}
+.${id}-ph{right:auto;left:0;width:100%;min-width:0;height:var(--ph);-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent 100%);mask-image:linear-gradient(180deg,#000 40%,transparent 100%);}
+.${id}-ov{background:${ov(0.5)};}
+.${id}-in{display:block;min-height:0;padding:calc(var(--ph) - 56px) 20px 48px;}
+.${id}-txt{max-width:100%;}
+}` : `
+.${id}-txt{max-width:720px;}
+@media(max-width:767px){.${id}-in{min-height:0;padding:56px 20px 48px;}}`
+
+    return `<style>${animKeyframes()}
+.${id}{position:relative;overflow:hidden;${baseBg}}
+.${id}-in{position:relative;z-index:2;box-sizing:border-box;max-width:1200px;margin:0 auto;padding:clamp(56px,7vw,96px) 24px;min-height:${bannerMinH};display:flex;align-items:center;}
+.${id}-txt{width:100%;}${photoCss}
+</style>
+<div id="${id}" class="${id}">
+  ${photoHtml}${photo ? `<div class="${id}-ov"></div>` : ''}
+  <div class="${id}-in">
+    <div class="${id}-txt" style="${anim}">${textBlock}</div>
   </div>
 </div>`
   }

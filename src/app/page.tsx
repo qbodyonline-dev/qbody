@@ -151,10 +151,13 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
     </Link>
   )
 
+  // Desktop navigation starts at xl (1280px). On tablets in landscape (1024–1279px)
+  // the links did not fit next to the buttons, shrank and broke mid-word, so that
+  // range now gets the burger menu instead.
   const NavLinks = () => (
-    <div className={`hidden lg:flex items-center gap-6 xl:gap-8 ${navJustify}`}>
+    <div className={`hidden xl:flex items-center gap-6 xl:gap-8 ${navJustify}`}>
       {navigation.map((item: any) => (
-        <Link key={item.name} href={item.href} className="text-sm font-medium transition-colors hover:opacity-100" style={{ color: `${textColor}cc` }}
+        <Link key={item.name} href={item.href} className="text-sm font-medium whitespace-nowrap transition-colors hover:opacity-100" style={{ color: `${textColor}cc` }}
           onMouseEnter={e => (e.currentTarget.style.color = accent)} onMouseLeave={e => (e.currentTarget.style.color = `${textColor}cc`)}>
           {item.name}
         </Link>
@@ -171,7 +174,7 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
         </Link>
       ) : (
         <>
-          <Link href={loginLink} className="hidden lg:block">
+          <Link href={loginLink} className="hidden xl:block">
             <Button variant="ghost" className="hover:opacity-80" style={{ color: `${textColor}cc`, borderColor: `${textColor}20` }}>
               <User className="w-4 h-4 mr-2" />{loginText}
             </Button>
@@ -181,7 +184,7 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
           </Link>
         </>
       )}
-      <button className="lg:hidden p-2 relative z-[60]" style={{ color: textColor }} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Toggle menu">
+      <button className="xl:hidden p-2 relative z-[60]" style={{ color: textColor }} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Toggle menu">
         {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
       </button>
     </div>
@@ -196,7 +199,7 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
             <LogoBlock />
             <div className="flex items-center gap-4">
               <NavLinks />
-              <div className="hidden lg:flex items-center gap-2 ml-4">
+              <div className="hidden xl:flex items-center gap-2 ml-4">
                 <LanguageSwitcher variant="dropdown" />
                 {!authLoading && user ? (
                   <Link href="/dashboard"><Button variant="gradient" size="sm"><LayoutDashboard className="w-3.5 h-3.5 mr-1.5" />{t('nav.dashboard') || 'Dashboard'}</Button></Link>
@@ -207,7 +210,7 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
             </div>
           </div>
           {/* Mobile hamburger for centered */}
-          <div className="lg:hidden absolute top-3 right-4">
+          <div className="xl:hidden absolute top-3 right-4">
             <button className="p-2 relative z-[60]" style={{ color: textColor }} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Toggle menu">
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -221,7 +224,7 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
         <div className="container-custom">
           <div className="flex items-center justify-between h-16 lg:h-[68px]">
             <LogoBlock />
-            <div className="hidden lg:flex items-center gap-6 xl:gap-8">
+            <div className="hidden xl:flex items-center gap-6 xl:gap-8">
               <NavLinks />
               <LanguageSwitcher variant="dropdown" />
               {!authLoading && user ? (
@@ -230,7 +233,7 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
                 <Link href={ctaLink}><button className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ background: accent }}>{ctaText}</button></Link>
               )}
             </div>
-            <button className="lg:hidden p-2 relative z-[60]" style={{ color: textColor }} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Toggle menu">
+            <button className="xl:hidden p-2 relative z-[60]" style={{ color: textColor }} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Toggle menu">
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
@@ -262,9 +265,9 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
             <div className="absolute left-1/2 -translate-x-1/2"><LogoBlock /></div>
             <div className="flex-1 flex justify-end"><AuthButtons /></div>
           </div>
-          <div className={`hidden lg:flex pb-2 ${navJustify}`}>
+          <div className={`hidden xl:flex pb-2 ${navJustify}`}>
             {navigation.map((item: any) => (
-              <Link key={item.name} href={item.href} className="text-sm font-medium px-3 py-1 transition-colors" style={{ color: `${textColor}cc` }}
+              <Link key={item.name} href={item.href} className="text-sm font-medium whitespace-nowrap px-3 py-1 transition-colors" style={{ color: `${textColor}cc` }}
                 onMouseEnter={e => (e.currentTarget.style.color = accent)} onMouseLeave={e => (e.currentTarget.style.color = `${textColor}cc`)}>
                 {item.name}
               </Link>
@@ -278,9 +281,9 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
       <div className="container-custom">
         <div className="flex items-center justify-between h-16 lg:h-20">
           <LogoBlock />
-          <div className={`flex-1 hidden lg:flex items-center gap-8 mx-6 ${navJustify}`}>
+          <div className={`flex-1 hidden xl:flex items-center gap-8 mx-6 ${navJustify}`}>
             {navigation.map((item: any) => (
-              <Link key={item.name} href={item.href} className="text-sm font-medium transition-colors" style={{ color: `${textColor}cc` }}
+              <Link key={item.name} href={item.href} className="text-sm font-medium whitespace-nowrap transition-colors" style={{ color: `${textColor}cc` }}
                 onMouseEnter={e => (e.currentTarget.style.color = accent)} onMouseLeave={e => (e.currentTarget.style.color = `${textColor}cc`)}>
                 {item.name}
               </Link>
@@ -310,11 +313,11 @@ function Header({ headerData, lang }: { headerData?: any; lang: 'en' | 'ru' }) {
       </header>
 
       {/* ── Mobile Menu Overlay ── */}
-      <div className={`fixed inset-0 bg-black/60 z-[55] lg:hidden transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      <div className={`fixed inset-0 bg-black/60 z-[55] xl:hidden transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         onClick={() => setIsMobileMenuOpen(false)} />
 
       {/* Slide-in panel */}
-      <div className={`fixed top-0 right-0 bottom-0 w-full max-w-sm z-[56] lg:hidden flex flex-col transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}
+      <div className={`fixed top-0 right-0 bottom-0 w-full max-w-sm z-[56] xl:hidden flex flex-col transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}
         style={{ background: bgColor }}>
         <div className="flex items-center justify-between h-16 px-6 flex-shrink-0" style={{ borderBottom: `1px solid ${textColor}15` }}>
           <span className="text-sm font-semibold" style={{ color: accent }}>{logoText}{sub ? ` ${sub}` : ''}</span>
