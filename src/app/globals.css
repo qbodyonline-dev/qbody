@@ -501,3 +501,44 @@ img[loading="lazy"] {
 img[loading="lazy"].loaded {
   opacity: 1;
 }
+
+/* ═══════════ HOME PAGE: NO «APPEAR» ANIMATIONS ═══════════
+   Opt-out used by the home page (class .no-appear on <main> and the footer).
+   The reveal system above hides content until JavaScript says otherwise:
+   sections wait for an IntersectionObserver, lazy images for a load handler,
+   and <main> keeps a transform after its fade-in. Whenever one of those steps
+   misfired the visitor saw an empty stretch of page. Under .no-appear the
+   content is simply there. Must stay below the rules it overrides. */
+.no-appear {
+  animation: none !important;
+}
+.no-appear .reveal,
+.no-appear .reveal-up,
+.no-appear .reveal-left,
+.no-appear .reveal-right,
+.no-appear .reveal-scale,
+.no-appear .stagger-item,
+.no-appear .stagger-parent > *,
+.no-appear .hero-reveal,
+.no-appear [style*="animation:nb"] {
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+/* Entrance animations baked into block HTML. Only opacity/animation are forced,
+   so the hover lift on these cards keeps working. */
+.no-appear .about-fade-up,
+.no-appear .fq-anim,
+.no-appear .ct-anim {
+  opacity: 1 !important;
+  animation: none !important;
+}
+.no-appear .ab-anim,
+.no-appear .cta-anim {
+  opacity: 1 !important;
+}
+.no-appear img[loading="lazy"] {
+  opacity: 1 !important;
+  transition: none !important;
+}
